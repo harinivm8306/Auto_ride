@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Auto Rickshaw Rush</title>
+<!-- YouTube Playables SDK: MUST load before any game code -->
+<script src="https://www.youtube.com/game_api/v1"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #ffc98b; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif; touch-action: none; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; color: #fff; }
+  .hidden { display: none !important; }
+  .panel { background: rgba(20, 14, 8, 0.72); border-radius: 22px; padding: 22px 26px; max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  h1 { margin: 0; font-size: clamp(30px, 8vw, 46px); line-height: 1.05; color: #ffd000; text-shadow: 3px 3px 0 #1f8f3a, 5px 5px 0 rgba(0,0,0,.35); }
+  .sub { font-size: 15px; opacity: .9; }
+  button { font: inherit; font-weight: 800; font-size: 20px; border: 0; border-radius: 16px; padding: 14px 22px; min-width: 200px; min-height: 52px; cursor: pointer; color: #1a1a1a; background: #ffd000; box-shadow: 0 5px 0 #b38f00; transition: transform .06s; }
+  button:active { transform: translateY(3px); box-shadow: 0 2px 0 #b38f00; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  button.green { background: #2ecc71; box-shadow: 0 5px 0 #1e8449; }
+  button.ghost { background: #ffffff; box-shadow: 0 5px 0 #aaa; }
+  button:disabled { opacity: .45; cursor: default; }
+  .stat { font-size: 17px; font-weight: 700; }
+  /* HUD */
+  #hud { justify-content: flex-start; align-items: stretch; padding: 0; pointer-events: none; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: max(12px, env(safe-area-inset-top)) 14px 0; }
+  .pill { background: rgba(0,0,0,.6); border-radius: 999px; padding: 8px 16px; font-size: 22px; font-weight: 800; color: #fff; }
+  #hudLives { color: #ff5a5a; letter-spacing: 2px; }
+  #ride { margin: 10px auto 0; width: min(320px, 80%); background: rgba(0,0,0,.6); border-radius: 14px; padding: 8px 12px; font-weight: 800; font-size: 18px; }
+  .barWrap { height: 10px; background: rgba(255,255,255,.25); border-radius: 5px; margin-top: 6px; overflow: hidden; }
+  #rideBar { height: 100%; width: 100%; background: #00c853; transition: width .1s linear; }
+  .controls { position: absolute; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; padding: 0 14px; pointer-events: none; }
+  .ctl { pointer-events: auto; min-width: 0; width: 68px; height: 68px; padding: 0; border-radius: 50%; font-size: 30px; background: rgba(255,255,255,.85); box-shadow: 0 4px 0 rgba(0,0,0,.3); }
+  #btnHorn { width: 92px; height: 92px; font-size: 18px; background: #ff7a00; color: #fff; box-shadow: 0 5px 0 #a64f00; }
+  #btnHorn.used { opacity: .45; }
+  .toast { position: fixed; top: 22%; left: 50%; transform: translate(-50%, -10px); background: rgba(0,0,0,.75); color: #fff; font-weight: 800; font-size: 22px; padding: 10px 20px; border-radius: 14px; opacity: 0; transition: all .2s; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.good { background: #1e8449; } .toast.bad { background: #b03a2e; }
+  .float { position: absolute; left: 50%; top: 45%; transform: translateX(-50%); font-size: 34px; font-weight: 900; color: #ffd000; text-shadow: 2px 2px 0 #000; animation: up 1s ease-out forwards; }
+  @keyframes up { to { transform: translate(-50%, -80px); opacity: 0; } }
+  .hint { font-size: 14px; opacity: .85; max-width: 320px; }
+  /* Garage */
+  #skinList { width: 100%; display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; }
+  .row { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.1); border-radius: 12px; padding: 8px; }
+  .row .nm { flex: 1; text-align: left; font-weight: 700; font-size: 15px; }
+  .row button { min-width: 92px; min-height: 42px; font-size: 16px; padding: 8px 10px; }
+  .sw { width: 40px; height: 40px; border-radius: 8px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .sw.armor { background: #34495e; }
+  .two { display: flex; gap: 10px; width: 100%; } .two button { flex: 1; min-width: 0; font-size: 16px; padding: 12px 8px; }
+  button.dot { position: relative; } button.dot::after { content: ''; position: absolute; top: -4px; right: -4px; width: 16px; height: 16px; border-radius: 50%; background: #e53935; border: 2px solid #fff; }
+  .lvl { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .lvbadge { background: #ffd000; color: #1a1a1a; font-weight: 900; border-radius: 10px; padding: 4px 10px; font-size: 15px; white-space: nowrap; }
+  .xpwrap { flex: 1; height: 22px; background: rgba(255,255,255,.2); border-radius: 11px; position: relative; overflow: hidden; }
+  #menuXpBar { height: 100%; width: 0; background: linear-gradient(90deg, #00c853, #64dd17); }
+  #menuXpText { position: absolute; inset: 0; font-size: 12px; font-weight: 800; line-height: 22px; }
+  .streak { font-weight: 900; font-size: 16px; white-space: nowrap; }
+  .xp { color: #8ef58e; }
+  .levelup { background: #ffd000; color: #1a1a1a; font-weight: 900; border-radius: 12px; padding: 8px 12px; animation: pop .5s ease-out; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #missionList { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+  .mrow { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.1); border-radius: 12px; padding: 10px; text-align: left; }
+  .mtxt { flex: 1; } .mname { font-weight: 800; font-size: 15px; } .mrew { font-size: 13px; opacity: .85; margin-top: 4px; }
+  .mbar { height: 100%; background: #00c853; }
+  .mrow button { min-width: 84px; min-height: 42px; font-size: 15px; padding: 8px; }
+  #dailyRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+  .dday { background: rgba(255,255,255,.12); border-radius: 10px; padding: 6px 2px; font-size: 12px; font-weight: 700; }
+  .dday.big { grid-column: span 2; background: rgba(255,208,0,.25); }
+  .dday.past { opacity: .45; } .dday.today { background: #2ecc71; outline: 3px solid #fff; }
+  .dico { font-size: 22px; } .damt { font-size: 14px; font-weight: 900; }
+  .guide { margin: 10px auto 0; padding: 10px 18px; border-radius: 16px; font-weight: 900; font-size: 20px; color: #fff; background: rgba(0,150,70,.85); box-shadow: 0 4px 0 rgba(0,0,0,.25); white-space: nowrap; }
+  .guide b { font-size: 26px; vertical-align: middle; }
+  .guide.turn { background: rgba(255,140,0,.92); animation: nudge .6s ease-in-out infinite; }
+  .guide.drop.ok { background: rgba(0,150,70,.85); }
+  @keyframes nudge { 50% { transform: scale(1.08); } }
+  button.link { background: none; box-shadow: none; color: #ffd000; text-decoration: underline; min-height: 0; padding: 4px; font-size: 17px; }
+  .tutbody { font-size: 18px; line-height: 1.45; max-width: 330px; }
+  .dots { display: flex; gap: 8px; } .dots span { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.35); } .dots span.on { background: #ffd000; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #5a3a1a; }
+  @media (prefers-reduced-motion: reduce) { .float { animation-duration: .01s; } .toast { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Auto Rickshaw Rush game"></canvas>
+<div id="loading">🛺 …</div>
+
+<div id="menu" class="screen hidden">
+  <div class="panel">
+    <div style="font-size:54px">🛺</div>
+    <h1 data-t="title">Auto Rickshaw Rush</h1>
+    <div class="lvl"><span class="lvbadge" id="menuLevel">Lv 1</span><div class="xpwrap"><div id="menuXpBar"></div><span id="menuXpText"></span></div><span id="streakBadge" class="streak"></span></div>
+    <div class="stat" id="menuBest"></div>
+    <div class="stat" id="menuWallet"></div>
+    <button id="btnPlay" class="green" data-t="play">Play</button>
+    <div class="two"><button id="btnMissions" class="ghost" data-t="missions">Daily Missions</button>
+    <button id="btnGarage" class="ghost" data-t="garage">Garage</button></div>
+    <button id="btnHowTo" class="link" data-t="howTo">How to Play</button>
+  </div>
+</div>
+
+<div id="tutorial" class="screen hidden">
+  <div class="panel">
+    <div id="tutIcon" style="font-size:64px">🧍</div>
+    <h1 id="tutTitle" style="font-size:32px"></h1>
+    <div id="tutBody" class="tutbody"></div>
+    <div id="tutDots" class="dots"></div>
+    <button id="btnTutNext" class="green">Next</button>
+  </div>
+</div>
+
+<div id="hud" class="screen hidden">
+  <div class="top">
+    <div class="pill" id="hudFare" aria-live="polite">₹0</div>
+    <div class="pill" id="hudLives" aria-label="lives">❤❤❤</div>
+  </div>
+  <div id="ride" class="hidden">
+    <div id="rideText"></div>
+    <div class="barWrap"><div id="rideBar"></div></div>
+  </div>
+  <div id="guide" class="guide" style="display:none"></div>
+  <div class="controls">
+    <button class="ctl" id="btnLeft" aria-label="Move left">◀</button>
+    <button id="btnHorn" class="ctl" data-t="horn">HORN</button>
+    <button class="ctl" id="btnRight" aria-label="Move right">▶</button>
+  </div>
+</div>
+
+<div id="over" class="screen hidden">
+  <div class="panel">
+    <h1 data-t="over">Ride Over</h1>
+    <div style="font-size:48px;font-weight:900;color:#ffd000" id="overFare">₹0</div>
+    <div class="stat" id="overRides"></div>
+    <div class="stat" id="overBest"></div>
+    <div class="stat xp" id="overXp"></div>
+    <div class="levelup hidden" id="overLevel"></div>
+    <button id="btnDouble" data-t="double">Watch ad: 2× Fare</button>
+    <button id="btnAgain" class="green" data-t="again">Play Again</button>
+    <div class="two"><button id="btnMissions2" class="ghost" data-t="missions">Daily Missions</button>
+    <button id="btnGarage2" class="ghost" data-t="garage">Garage</button></div>
+    <button id="btnMenu" class="ghost" data-t="back">Back</button>
+  </div>
+</div>
+
+<div id="garage" class="screen hidden">
+  <div class="panel">
+    <h1 data-t="garage">Garage</h1>
+    <div class="stat" id="garWallet"></div>
+    <div id="skinList"></div>
+    <button id="btnBack" class="ghost" data-t="back">Back</button>
+  </div>
+</div>
+
+<div id="missions" class="screen hidden">
+  <div class="panel">
+    <h1 data-t="missions">Daily Missions</h1>
+    <div class="stat" id="misWallet"></div>
+    <div id="missionList"></div>
+    <div class="hint" data-t="newTomorrow"></div>
+    <button id="btnMisBack" class="ghost" data-t="back">Back</button>
+  </div>
+</div>
+
+<div id="daily" class="screen hidden">
+  <div class="panel">
+    <div style="font-size:46px">🎉</div>
+    <h1 data-t="daily">Daily Bonus</h1>
+    <div class="hint" data-t="streakInfo"></div>
+    <div id="dailyRow"></div>
+    <button id="btnDailyClaim" class="green" data-t="claim">Claim</button>
+    <button id="btnDaily2x" data-t="claimX2">Watch ad: 2×</button>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="game.js"></script>
+</body>
+</html>
